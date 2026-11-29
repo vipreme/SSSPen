@@ -21,6 +21,7 @@ public sealed class AppController
     {
         _settings = AppSettings.Load();
         Loc.Lang = _settings.Language;
+        CursorKit.Apply(_settings);
         ScreenCapture.CleanClipboardDir();   // старые временные файлы от копирования скриншотов
         if (_settings.RunAtStartup) Autostart.Apply(true);   // обновить путь к exe, если файл переместили
 
@@ -157,6 +158,7 @@ public sealed class AppController
     private void OnSettingsSaved()
     {
         Loc.Lang = _settings.Language;
+        CursorKit.Apply(_settings);
         Autostart.Apply(_settings.RunAtStartup);
 
         var oldMenu = _tray.ContextMenuStrip;

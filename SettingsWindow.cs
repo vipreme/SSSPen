@@ -27,6 +27,13 @@ public sealed class SettingsWindow : Window
     private readonly Slider _delay;
     private readonly CheckBox _startup;
     private readonly CheckBox _admin;
+    private int _cursorStyle;
+    private string _cursorFill;
+    private string _cursorOutline;
+    private double _cursorWidth;
+    private readonly WrapPanel _tileHost = new() { Margin = new Thickness(0, 6, 0, 8) };
+    private readonly Button _fillBtn = new() { Width = 150, Height = 30, Margin = new Thickness(0, 0, 10, 0) };
+    private readonly Button _outlineBtn = new() { Width = 150, Height = 30 };
     private readonly ComboBox _lang;
     private readonly TextBox _fullFolder;
     private readonly TextBox _regionFolder;
@@ -79,6 +86,49 @@ public sealed class SettingsWindow : Window
         root.Children.Add(Header(Loc.T("s.folders")));
         _fullFolder = FolderRow(root, Loc.T("s.fullFolder"), settings.FullFolder);
         _regionFolder = FolderRow(root, Loc.T("s.regionFolder"), settings.RegionFolder);
+
+        // --- курсор для рисования ---
+        _cursorStyle = settings.CursorStyle;
+        _cursorFill = settings.CursorFill;
+        _cursorOutline = settings.CursorOutline;
+        _cursorWidth = settings.CursorOutlineWidth;
+
+        var curHeader = Header(Loc.T("s.cursor"));
+        curHeader.Margin = new Thickness(0, 14, 0, 0);
+        root.Children.Add(curHeader);
+        root.Children.Add(_tileHost);
+
+        var curColors = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
+        _fillBtn.Click += (_, _) =>
+        {
+            string? hex = PickHex(_cursorFill);
+            if (hex != null) { _cursorFill = hex; RefreshCursorUi(); }
+        };
+        _outlineBtn.Click += (_, _) =>
+        {
+            string? hex = PickHex(_cursorOutline);
+            if (hex != null) { _cursorOutline = hex; RefreshCursorUi(); }
+        };
+        curColors.Children.Add(_fillBtn);
+        curColors.Children.Add(_outlineBtn);
+        root.Children.Add(curColors);
+
+        root.Children.Add(new TextBlock { Text = Loc.T("s.curWidth"), Margin = new Thickness(0, 0, 0, 2) });
+        var widthSlider = new Slider
+        {
+            Minimum = 0, Maximum = 4, Value = _cursorWidth,
+            TickFrequency = 0.5, IsSnapToTickEnabled = true,
+            AutoToolTipPlacement = System.Windows.Controls.Primitives.AutoToolTipPlacement.TopLeft,
+            AutoToolTipPrecision = 1,
+            Margin = new Thickness(0, 0, 0, 12),
+        };
+        widthSlider.ValueChanged += (_, e) =>
+        {
+            _cursorWidth = e.NewValue;
+            RefreshCursorUi();   // превью обновляются сразу
+        };
+        root.Children.Add(widthSlider);
+        RefreshCursorUi();
 
         // --- палитра ---
         var palHeader = Header(Loc.T("s.colors"));
@@ -228,6 +278,86 @@ public sealed class SettingsWindow : Window
         HighlightDuplicates();
     }
 
+    // ---------- курсор ----------
+
+    private static string? PickHex(string current)
+    {
+        Color c = CursorKit.ParseColor(current, Colors.Black);
+        using var dlg = new System.Windows.Forms.ColorDialog
+        {
+            FullOpen = true,
+            Color = System.Drawing.Color.FromArgb(c.R, c.G, c.B),
+        };
+        if (dlg.ShowDialog() != System.Windows.Forms.DialogResult.OK) return null;
+        var d = dlg.Color;
+        return $"#{d.R:X2}{d.G:X2}{d.B:X2}";
+    }
+
+    private static void PaintColorButton(Button b, string label, string hex)
+    {
+        Color c = CursorKit.ParseColor(hex, Colors.Gray);
+        b.Content = label;
+        b.Background = new SolidColorBrush(c);
+        double lum = 0.299 * c.R + 0.587 * c.G + 0.114 * c.B;
+        b.Foreground = lum > 140 ? Brushes.Black : Brushes.White;
+    }
+
+    private void RefreshCursorUi()
+    {
+        PaintColorButton(_fillBtn, Loc.T("s.curFill"), _cursorFill);
+        PaintColorButton(_outlineBtn, Loc.T("s.curOutline"), _cursorOutline);
+
+        _tileHost.Children.Clear();
+        for (int i = 0; i < CursorKit.Count; i++)
+        {
+            int idx = i;
+            bool selected = idx == _cursorStyle;
+
+            // серая «сцена», чтобы и чёрный, и белый цвет были видны в превью
+            var stage = new Border
+            {
+                Background = new SolidColorBrush(Color.FromRgb(0x8A, 0x8F, 0x98)),
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(6),
+                Child = MakeCursorPreview(idx),
+            };
+            var tile = new Border
+            {
+                Margin = new Thickness(0, 0, 10, 0),
+                Padding = new Thickness(4),
+                CornerRadius = new CornerRadius(10),
+                BorderThickness = new Thickness(2),
+                Cursor = Cursors.Hand,
+                ToolTip = Loc.T("cur." + idx),
+                Child = stage,
+                // выбранный курсор — «горит» подложка и рамка
+                Background = selected ? new SolidColorBrush(Color.FromRgb(0xCC, 0xE4, 0xF7)) : Brushes.Transparent,
+                BorderBrush = selected ? new SolidColorBrush(Color.FromRgb(0x00, 0x78, 0xD7)) : Brushes.Transparent,
+            };
+            tile.MouseLeftButtonUp += (_, _) =>
+            {
+                _cursorStyle = idx;
+                RefreshCursorUi();
+            };
+            _tileHost.Children.Add(tile);
+        }
+    }
+
+    private FrameworkElement MakeCursorPreview(int style)
+    {
+        var group = new DrawingGroup();
+        using (DrawingContext dc = group.Open())
+        {
+            // невидимый квадрат 32x32 фиксирует масштаб у всех превью
+            dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, 32, 32));
+            CursorKit.DrawShape(dc, style,
+                CursorKit.ParseColor(_cursorFill, Colors.Black),
+                CursorKit.ParseColor(_cursorOutline, Colors.White),
+                _cursorWidth);
+        }
+        return new Image { Source = new DrawingImage(group), Width = 48, Height = 48, Stretch = Stretch.Fill };
+    }
+
     private void PaintButton(int idx)
     {
         Color c;
@@ -334,6 +464,10 @@ public sealed class SettingsWindow : Window
         _settings.ScreenshotDelayMs = (int)Math.Round(_delay.Value);
         _settings.RunAtStartup = _startup.IsChecked == true;
         _settings.RunAsAdmin = _admin.IsChecked == true;
+        _settings.CursorStyle = _cursorStyle;
+        _settings.CursorFill = _cursorFill;
+        _settings.CursorOutline = _cursorOutline;
+        _settings.CursorOutlineWidth = _cursorWidth;
         _settings.Language = _lang.SelectedIndex == 1 ? "ru" : "en";
         _settings.Save();
         _onSaved();

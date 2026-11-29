@@ -25,6 +25,7 @@ Everything is driven by **global hotkeys** that you can rebind, plus a compact t
 - Eraser that removes whole strokes or shapes you touch
 - Six color slots (pure red, green, blue, yellow, white, black by default), editable; your last color is remembered
 - Adjustable line thickness
+- Three drawing cursors defined as SVG (a simple two-stroke arrow, a brush, a quill pen; see `assets/cursors/`), with configurable inner color, outer color and outline thickness — pick one in Settings
 - Undo / clear all
 - **Quick shapes:** press a hotkey, draw one shape, and SSSPen switches back to the mouse automatically
 - **Persistent tools** from the toolbar: pick one and keep drawing until you choose the cursor

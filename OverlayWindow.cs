@@ -96,7 +96,7 @@ public sealed class OverlayWindow : Window
             _oneShot = false;
             _tool = Tool.Pen;
         }
-        _surface.Cursor = on ? (_tool == Tool.Eraser ? Cursors.Hand : Cursors.Cross) : null;
+        _surface.Cursor = on ? (_tool == Tool.Eraser ? Cursors.Hand : CursorKit.Current) : null;
         ApplyStyle();
         DrawStateChanged?.Invoke();
     }

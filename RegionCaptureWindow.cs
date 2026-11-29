@@ -49,7 +49,7 @@ public sealed class RegionCaptureWindow : Window
     private readonly Rectangle[] _handles = new Rectangle[8];
     private readonly Border _sizeLabel;
     private readonly TextBlock _sizeText;
-    private readonly Canvas _hit = new() { Background = Brushes.Transparent, Cursor = Cursors.Cross };
+    private readonly Canvas _hit = new() { Background = Brushes.Transparent, Cursor = CursorKit.Current };
     private Border _toolbar = null!;
     private readonly Dictionary<Tool, Border> _toolBtns = new();
     private readonly List<(Border Sw, string Hex)> _swatches = new();
@@ -637,12 +637,12 @@ public sealed class RegionCaptureWindow : Window
 
     private void UpdateHoverCursor(Point p)
     {
-        if (!_hasSel) { _hit.Cursor = Cursors.Cross; return; }
+        if (!_hasSel) { _hit.Cursor = CursorKit.Current; return; }
 
         int h = HitHandle(p);
         if (h >= 0) _hit.Cursor = HandleCursors[h];
-        else if (_sel.Contains(p)) _hit.Cursor = _tool != null ? Cursors.Cross : Cursors.SizeAll;
-        else _hit.Cursor = Cursors.Cross;
+        else if (_sel.Contains(p)) _hit.Cursor = _tool != null ? CursorKit.Current : Cursors.SizeAll;
+        else _hit.Cursor = CursorKit.Current;
     }
 
     // ---------- отрисовка рамки ----------

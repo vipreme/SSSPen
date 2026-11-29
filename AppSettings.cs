@@ -15,6 +15,12 @@ public sealed class AppSettings
     // панель
     public double ToolbarScale { get; set; } = 1.0;
 
+    // курсор для рисования: 0 — стрелка, 1 — кисть, 2 — перо; цвета внутри и снаружи
+    public int CursorStyle { get; set; } = 0;
+    public string CursorFill { get; set; } = "#000000";
+    public string CursorOutline { get; set; } = "#FFFFFF";
+    public double CursorOutlineWidth { get; set; } = 1.5;   // толщина обводки, px (0 — без обводки)
+
     // язык интерфейса: "en" (по умолчанию) или "ru"
     public string Language { get; set; } = "en";
 
@@ -150,6 +156,8 @@ public sealed class AppSettings
 
                     MigrateOldPalette(s);
                     if (s.Language != "en" && s.Language != "ru") s.Language = "en";
+                    if (s.CursorStyle < 0 || s.CursorStyle > 2) s.CursorStyle = 0;
+                    if (s.CursorOutlineWidth < 0 || s.CursorOutlineWidth > 6) s.CursorOutlineWidth = 1.5;
 
                     var def = DefaultPalette();
                     while (s.Palette.Count < 6)
