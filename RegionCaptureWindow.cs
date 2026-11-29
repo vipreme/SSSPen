@@ -32,9 +32,19 @@ public sealed class RegionCaptureWindow : Window
     private readonly Canvas _root = new();
     private readonly WPath _dim = new() { Fill = new SolidColorBrush(Color.FromArgb(150, 0, 0, 0)), IsHitTestVisible = false };
     private readonly Canvas _annot = new() { IsHitTestVisible = false };
+    // рамка выделения: тонкая пунктирная линия; белые штрихи поверх чёрных (со сдвигом), чтобы было видно на любом фоне
+    private const double EdgeThickness = 0.75;   // толщина рамки (в DIP); длина штриха = 5 толщин
+    private readonly Rectangle _borderBack = new()
+    {
+        Stroke = Brushes.Black, StrokeThickness = EdgeThickness,
+        StrokeDashArray = new DoubleCollection { 5, 5 }, StrokeDashOffset = 5,
+        IsHitTestVisible = false, Visibility = Visibility.Hidden,
+    };
     private readonly Rectangle _border = new()
     {
-        Stroke = Brushes.White, StrokeThickness = 1, IsHitTestVisible = false, Visibility = Visibility.Hidden,
+        Stroke = Brushes.White, StrokeThickness = EdgeThickness,
+        StrokeDashArray = new DoubleCollection { 5, 5 },
+        IsHitTestVisible = false, Visibility = Visibility.Hidden,
     };
     private readonly Rectangle[] _handles = new Rectangle[8];
     private readonly Border _sizeLabel;
@@ -93,6 +103,7 @@ public sealed class RegionCaptureWindow : Window
         });
         _root.Children.Add(_dim);
         _root.Children.Add(_annot);
+        _root.Children.Add(_borderBack);
         _root.Children.Add(_border);
 
         for (int i = 0; i < 8; i++)
@@ -643,6 +654,7 @@ public sealed class RegionCaptureWindow : Window
         {
             _dim.Data = full;
             _border.Visibility = Visibility.Hidden;
+            _borderBack.Visibility = Visibility.Hidden;
             _sizeLabel.Visibility = Visibility.Hidden;
             foreach (var h in _handles) h.Visibility = Visibility.Hidden;
             return;
@@ -651,11 +663,14 @@ public sealed class RegionCaptureWindow : Window
         _dim.Data = new CombinedGeometry(GeometryCombineMode.Exclude, full, new RectangleGeometry(_sel));
         _annot.Clip = new RectangleGeometry(_sel);
 
-        _border.Visibility = Visibility.Visible;
-        Canvas.SetLeft(_border, _sel.Left);
-        Canvas.SetTop(_border, _sel.Top);
-        _border.Width = _sel.Width;
-        _border.Height = _sel.Height;
+        foreach (Rectangle edge in new[] { _borderBack, _border })
+        {
+            edge.Visibility = Visibility.Visible;
+            Canvas.SetLeft(edge, _sel.Left);
+            Canvas.SetTop(edge, _sel.Top);
+            edge.Width = _sel.Width;
+            edge.Height = _sel.Height;
+        }
 
         for (int i = 0; i < 8; i++)
         {
