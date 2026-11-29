@@ -153,7 +153,7 @@ public sealed class RegionCaptureWindow : Window
         SetToolbarOrientation(false);
     }
 
-    /// <summary>Горизонтальная панель — снизу/сверху/внутри выделения, вертикальная — сбоку.</summary>
+    /// <summary>Горизонтальная панель — снизу/внутри выделения, вертикальная — сбоку.</summary>
     private void SetToolbarOrientation(bool vertical)
     {
         if (_toolbar.Child != null && _toolbarVertical == vertical) return;
@@ -354,7 +354,7 @@ public sealed class RegionCaptureWindow : Window
         }
         else
         {
-            // 1-2. горизонтальная: снизу, иначе сверху
+            // 1. горизонтальная снизу
             SetToolbarOrientation(false);
             sz = MeasureToolbar();
             double w = sz.Width, h = sz.Height;
@@ -364,14 +364,9 @@ public sealed class RegionCaptureWindow : Window
                 x = _sel.Right - w;
                 y = _sel.Bottom + gap;
             }
-            else if (_sel.Top - gap - h >= area.Top && _sel.Top - gap <= area.Bottom)
-            {
-                x = _sel.Right - w;
-                y = _sel.Top - gap - h;
-            }
             else
             {
-                // 3-4. сбоку — вертикальная (она узкая и помещается между выделением и краем монитора)
+                // 2-3. справа, затем слева — вертикальная (она узкая и помещается между выделением и краем монитора)
                 SetToolbarOrientation(true);
                 Size vs = MeasureToolbar();
                 bool tallEnough = vs.Height <= area.Height;
@@ -390,7 +385,7 @@ public sealed class RegionCaptureWindow : Window
                 }
                 else
                 {
-                    // 5. нигде нет места — горизонтальная внутри выделения, справа снизу
+                    // 4. нигде нет места — горизонтальная внутри выделения, справа снизу
                     SetToolbarOrientation(false);
                     sz = MeasureToolbar();
                     x = inner.Right - sz.Width - gap;

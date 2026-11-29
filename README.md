@@ -36,7 +36,7 @@ Everything is driven by **global hotkeys** that you can rebind, plus a compact t
   - `Ctrl+C` — copy to clipboard
   - `Ctrl+Z` — undo, `Esc` — cancel
   - `Ctrl+A` — select the monitor under the cursor, `Ctrl+F` — select the whole desktop (all monitors)
-  - The toolbar always stays visible: below the selection, above it, beside it, or inside it when the selection fills the screen (you can also drag it by its handle)
+  - The toolbar always stays visible: below the selection; if there is no room, to the right (vertical); then to the left (vertical); and inside the selection when it fills the screen (you can also drag it by its handle)
 - Separate, configurable save folders for full-screen and region screenshots
 - Unique, server-friendly file names, the same for saving and copying: `ddMMyyyy-sss-HHmmss.png` for regions and `ddMMyyyy-sssf-HHmmss.png` for full screen (for example `29112026-sss-143005.png`). When you copy a region, the clipboard holds both the image and a file with that name, so pasting into a file manager or uploader keeps the name
 
