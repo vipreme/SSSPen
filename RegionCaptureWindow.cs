@@ -10,7 +10,7 @@ using WPath = System.Windows.Shapes.Path;
 
 namespace SSSPen;
 
-/// <summary>Выделение области как в Lightshot: рамка, ползунки по краям, размер, рисование на скриншоте.</summary>
+/// <summary>Выделение области: рамка, ползунки по краям, размер, рисование на скриншоте.</summary>
 public sealed class RegionCaptureWindow : Window
 {
     private const double HandleHit = 9;
@@ -51,6 +51,9 @@ public sealed class RegionCaptureWindow : Window
     private Rect _dragSel;
     private int _handle;
     private Tool? _tool;
+    private bool _toolbarMoved;     // панель перетащили вручную — не двигаем её автоматически
+    private bool _tbDragging;
+    private Vector _tbGrab;
     private Shape? _cur;
     private readonly List<Shape> _history = new();
 
@@ -137,6 +140,43 @@ public sealed class RegionCaptureWindow : Window
     private void BuildToolbar()
     {
         var panel = new StackPanel { Orientation = Orientation.Horizontal };
+
+        var grip = new Border
+        {
+            Width = 12,
+            Background = Brushes.Transparent,
+            Cursor = Cursors.SizeAll,
+            ToolTip = Loc.T("tb.drag"),
+            Child = new TextBlock
+            {
+                Text = "\u22EE",
+                FontSize = 16,
+                Foreground = new SolidColorBrush(Color.FromRgb(0x80, 0x84, 0x8A)),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            },
+        };
+        grip.MouseLeftButtonDown += (_, e) =>
+        {
+            _tbDragging = true;
+            _tbGrab = e.GetPosition(_root) - new Point(Canvas.GetLeft(_toolbar), Canvas.GetTop(_toolbar));
+            grip.CaptureMouse();
+            e.Handled = true;
+        };
+        grip.MouseMove += (_, e) =>
+        {
+            if (!_tbDragging) return;
+            Point q = e.GetPosition(_root);
+            Canvas.SetLeft(_toolbar, Clamp(q.X - _tbGrab.X, 0, Math.Max(0, _w - _toolbar.ActualWidth)));
+            Canvas.SetTop(_toolbar, Clamp(q.Y - _tbGrab.Y, 0, Math.Max(0, _h - _toolbar.ActualHeight)));
+        };
+        grip.MouseLeftButtonUp += (_, _) =>
+        {
+            _tbDragging = false;
+            _toolbarMoved = true;
+            grip.ReleaseMouseCapture();
+        };
+        panel.Children.Add(grip);
 
         void AddTool(Tool t, string icon, bool filled, string tip)
         {
@@ -225,6 +265,34 @@ public sealed class RegionCaptureWindow : Window
                 ? Brushes.White : Brushes.Transparent;
     }
 
+    // прямоугольники мониторов в координатах окна (DIP)
+    private List<Rect> MonitorRects()
+    {
+        var list = new List<Rect>();
+        ScreenCapture.GetVirtualOrigin(out int vx, out int vy);
+        foreach (var scr in System.Windows.Forms.Screen.AllScreens)
+        {
+            var b = scr.Bounds;
+            list.Add(new Rect((b.X - vx) / _scaleX, (b.Y - vy) / _scaleY, b.Width / _scaleX, b.Height / _scaleY));
+        }
+        if (list.Count == 0) list.Add(new Rect(0, 0, _w, _h));
+        return list;
+    }
+
+    // монитор, на котором больше всего выделения: панель всегда ищет место только в его пределах
+    private Rect AreaFor(Rect sel)
+    {
+        Rect best = new Rect(0, 0, _w, _h);
+        double bestArea = -1;
+        foreach (Rect m in MonitorRects())
+        {
+            Rect i = Rect.Intersect(sel, m);
+            double a = i.IsEmpty ? 0 : i.Width * i.Height;
+            if (a > bestArea) { bestArea = a; best = m; }
+        }
+        return best;
+    }
+
     private void PlaceToolbar()
     {
         if (!_hasSel) { _toolbar.Visibility = Visibility.Hidden; return; }
@@ -232,14 +300,81 @@ public sealed class RegionCaptureWindow : Window
         _toolbar.Visibility = Visibility.Visible;
         _toolbar.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         Size sz = _toolbar.DesiredSize;
+        double w = sz.Width, h = sz.Height;
+        const double gap = 8;
 
-        double x = Clamp(_sel.Right - sz.Width, 0, Math.Max(0, _w - sz.Width));
-        double y = _sel.Bottom + 8;
-        if (y + sz.Height > _h) y = _sel.Top - sz.Height - 8;
-        if (y < 0) y = Math.Max(0, _sel.Bottom - sz.Height - 8);
+        Rect area = AreaFor(_sel);
+        Rect inner = Rect.Intersect(_sel, area);
+        if (inner.IsEmpty) inner = _sel;
 
-        Canvas.SetLeft(_toolbar, x);
-        Canvas.SetTop(_toolbar, y);
+        double x, y;
+        if (_toolbarMoved)
+        {
+            x = Canvas.GetLeft(_toolbar);
+            y = Canvas.GetTop(_toolbar);
+        }
+        else if (_sel.Bottom + gap >= area.Top && _sel.Bottom + gap + h <= area.Bottom)   // 1. снизу
+        {
+            x = _sel.Right - w;
+            y = _sel.Bottom + gap;
+        }
+        else if (_sel.Top - gap - h >= area.Top && _sel.Top - gap <= area.Bottom)          // 2. сверху
+        {
+            x = _sel.Right - w;
+            y = _sel.Top - gap - h;
+        }
+        else if (_sel.Right + gap >= area.Left && _sel.Right + gap + w <= area.Right)      // 3. справа
+        {
+            x = _sel.Right + gap;
+            y = _sel.Bottom - h;
+        }
+        else if (_sel.Left - gap - w >= area.Left && _sel.Left - gap <= area.Right)        // 4. слева
+        {
+            x = _sel.Left - gap - w;
+            y = _sel.Bottom - h;
+        }
+        else                                                                               // 5. внутри, справа снизу
+        {
+            x = inner.Right - w - gap;
+            y = inner.Bottom - h - gap;
+        }
+
+        if (double.IsNaN(x)) x = 0;
+        if (double.IsNaN(y)) y = 0;
+
+        // не выходим за пределы своего монитора и окна
+        x = Clamp(x, area.Left, area.Right - w);
+        y = Clamp(y, area.Top, area.Bottom - h);
+        Canvas.SetLeft(_toolbar, Clamp(x, 0, Math.Max(0, _w - w)));
+        Canvas.SetTop(_toolbar, Clamp(y, 0, Math.Max(0, _h - h)));
+    }
+
+    // Ctrl+A — выделить монитор под курсором, Ctrl+F — всё рабочее пространство (все мониторы)
+    private void SelectMonitor()
+    {
+        if (_drag != Drag.None) return;
+
+        var b = System.Windows.Forms.Screen.FromPoint(System.Windows.Forms.Cursor.Position).Bounds;
+        ScreenCapture.GetVirtualOrigin(out int vx, out int vy);
+        var r = new Rect((b.X - vx) / _scaleX, (b.Y - vy) / _scaleY, b.Width / _scaleX, b.Height / _scaleY);
+        r.Intersect(new Rect(0, 0, _w, _h));
+        ApplySelection(r);
+    }
+
+    private void SelectEverything()
+    {
+        if (_drag != Drag.None) return;
+        ApplySelection(new Rect(0, 0, _w, _h));
+    }
+
+    private void ApplySelection(Rect r)
+    {
+        if (r.IsEmpty || r.Width < 1 || r.Height < 1) return;
+        _sel = r;
+        _hasSel = true;
+        _toolbarMoved = false;
+        UpdateChrome();
+        PlaceToolbar();
     }
 
     // ---------- мышь ----------
@@ -325,6 +460,7 @@ public sealed class RegionCaptureWindow : Window
     {
         _drag = Drag.New;
         _hasSel = false;
+        _toolbarMoved = false;
         ClearAnnotations();
         _toolbar.Visibility = Visibility.Hidden;
         UpdateChrome();
@@ -550,12 +686,12 @@ public sealed class RegionCaptureWindow : Window
         try
         {
             string folder = string.IsNullOrWhiteSpace(_s.RegionFolder) ? AppSettings.DefaultRegionFolder() : _s.RegionFolder;
-            string path = ScreenCapture.SavePng(RenderResult(), folder, "Region");
+            string path = ScreenCapture.SavePng(RenderResult(), folder, "sss");
             _notify(Loc.T("n.saved"), path);
         }
         catch (Exception ex)
         {
-            MessageBox.Show(Loc.T("err.save") + " " + ex.Message, "SSS Pen");
+            MessageBox.Show(Loc.T("err.save") + " " + ex.Message, "SSSPen");
             return;
         }
         Close();
@@ -565,17 +701,31 @@ public sealed class RegionCaptureWindow : Window
     {
         if (!_hasSel) return;
         var bs = RenderResult();
-        try { Clipboard.SetImage(bs); }
-        catch
+
+        // кладём в буфер и сами пиксели, и файл с именем ddMMyyyy-sss-HHmmss.png —
+        // при вставке в проводник/мессенджер/загрузку файлов имя будет таким же, как при сохранении
+        string? file = null;
+        try { file = ScreenCapture.SavePng(bs, ScreenCapture.ClipboardDir(), "sss"); }
+        catch { }
+
+        for (int attempt = 0; attempt < 3; attempt++)
         {
             try
             {
-                System.Threading.Thread.Sleep(100);
-                Clipboard.SetImage(bs);
+                var data = new DataObject();
+                data.SetImage(bs);
+                if (file != null)
+                    data.SetFileDropList(new System.Collections.Specialized.StringCollection { file });
+                Clipboard.SetDataObject(data, true);
+                break;
             }
-            catch { }
+            catch
+            {
+                System.Threading.Thread.Sleep(100);   // буфер обмена может быть занят
+            }
         }
-        _notify(Loc.T("n.copied"), Loc.T("n.copiedText"));
+
+        _notify(Loc.T("n.copied"), file ?? Loc.T("n.copiedText"));
         Close();
     }
 
@@ -591,6 +741,8 @@ public sealed class RegionCaptureWindow : Window
             if (e.Key == Key.S) { e.Handled = true; SaveAndClose(); }
             else if (e.Key == Key.C) { e.Handled = true; CopyAndClose(); }
             else if (e.Key == Key.Z) { e.Handled = true; Undo(); }
+            else if (e.Key == Key.A) { e.Handled = true; SelectMonitor(); }
+            else if (e.Key == Key.F) { e.Handled = true; SelectEverything(); }
         }
     }
 }

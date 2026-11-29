@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows.Media.Imaging;
@@ -81,20 +82,29 @@ internal static class ScreenCapture
         }
     }
 
-    public static string UniquePath(string folder, string prefix)
+    /// <summary>Имя файла: ddMMyyyy-{tag}-HHmmss.png, например 29112026-sss-143005.png (область) / 29112026-sssf-143005.png (весь экран).</summary>
+    public static string FileName(string tag)
+    {
+        DateTime t = DateTime.Now;
+        var inv = CultureInfo.InvariantCulture;
+        return $"{t.ToString("ddMMyyyy", inv)}-{tag}-{t.ToString("HHmmss", inv)}.png";
+    }
+
+    public static string UniquePath(string folder, string tag)
     {
         Directory.CreateDirectory(folder);
-        string name = $"{prefix}_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}";
-        string path = System.IO.Path.Combine(folder, name + ".png");
+        string name = FileName(tag);
+        string stem = System.IO.Path.GetFileNameWithoutExtension(name);
+        string path = System.IO.Path.Combine(folder, name);
         int i = 1;
-        while (File.Exists(path))
-            path = System.IO.Path.Combine(folder, $"{name}_{i++}.png");
+        while (File.Exists(path))   // два снимка в одну секунду
+            path = System.IO.Path.Combine(folder, $"{stem}-{i++}.png");
         return path;
     }
 
-    public static string SavePng(BitmapSource image, string folder, string prefix)
+    public static string SavePng(BitmapSource image, string folder, string tag)
     {
-        string path = UniquePath(folder, prefix);
+        string path = UniquePath(folder, tag);
         var enc = new PngBitmapEncoder();
         enc.Frames.Add(BitmapFrame.Create(image));
         using var fs = new FileStream(path, FileMode.Create);
@@ -102,10 +112,37 @@ internal static class ScreenCapture
         return path;
     }
 
-    public static string SavePng(System.Drawing.Bitmap bmp, string folder, string prefix)
+    public static string SavePng(System.Drawing.Bitmap bmp, string folder, string tag)
     {
-        string path = UniquePath(folder, prefix);
+        string path = UniquePath(folder, tag);
         bmp.Save(path, System.Drawing.Imaging.ImageFormat.Png);
         return path;
+    }
+
+    /// <summary>Левый верхний угол виртуального экрана (всех мониторов) в физических пикселях.</summary>
+    public static void GetVirtualOrigin(out int x, out int y)
+    {
+        x = GetSystemMetrics(76);
+        y = GetSystemMetrics(77);
+    }
+
+    /// <summary>Временная папка: сюда кладётся файл при копировании скриншота, чтобы при вставке у него было нормальное имя.</summary>
+    public static string ClipboardDir() =>
+        System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SSSPen", "clipboard");
+
+    public static void CleanClipboardDir()
+    {
+        try
+        {
+            string dir = ClipboardDir();
+            if (!Directory.Exists(dir)) return;
+            foreach (string f in Directory.GetFiles(dir, "*.png"))
+                if (File.GetLastWriteTime(f) < DateTime.Now.AddDays(-2))
+                    File.Delete(f);
+        }
+        catch
+        {
+            // не критично
+        }
     }
 }

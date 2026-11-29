@@ -1,19 +1,19 @@
 <p align="center">
-  <img src="pencil.svg" width="96" alt="SSS Pen icon">
+  <img src="pencil.svg" width="96" alt="SSSPen icon">
 </p>
 
-<h1 align="center">SSS Pen</h1>
+<h1 align="center">SSSPen</h1>
 
 <p align="center">
-  Draw on top of any window and take Lightshot-style screenshots — one small tray app for Windows.
+  Draw on top of any window and take screenshots — one small tray app for Windows.
 </p>
 
 ---
 
-**SSS Pen** combines two tools that usually live in separate programs:
+**SSSPen** combines two tools that usually live in separate programs:
 
 - **Screen annotation** (like Epic Pen): draw lines, arrows, shapes and freehand strokes right over your apps, presentations and video calls, then switch back to your mouse and keep working.
-- **Screenshots** (like Lightshot): grab the whole screen instantly, or select a region, annotate it, and save or copy it.
+- **Screenshots**: grab the whole screen instantly, or select a region, annotate it, and save or copy it.
 
 Everything is driven by **global hotkeys** that you can rebind, plus a compact toolbar that you show or hide with one click on the tray icon.
 
@@ -26,22 +26,26 @@ Everything is driven by **global hotkeys** that you can rebind, plus a compact t
 - Six color slots (pure red, green, blue, yellow, white, black by default), editable; your last color is remembered
 - Adjustable line thickness
 - Undo / clear all
-- **Quick shapes:** press a hotkey, draw one shape, and SSS Pen switches back to the mouse automatically
+- **Quick shapes:** press a hotkey, draw one shape, and SSSPen switches back to the mouse automatically
 - **Persistent tools** from the toolbar: pick one and keep drawing until you choose the cursor
 
 **Screenshots**
 - **Full screen:** one hotkey, saved straight to a folder (monitor under the cursor). When the toolbar is hidden the screenshot is instant; when it is open, a short configurable delay lets it disappear first
-- **Region (Lightshot-style):** select an area, drag the edge handles to resize it, move it, see its size in pixels, draw on it (pencil, line, arrow, rectangle, ellipse, eraser), then
+- **Region:** select an area, drag the edge handles to resize it, move it, see its size in pixels, draw on it (pencil, line, arrow, rectangle, ellipse, eraser), then
   - `Ctrl+S` — save to your "captures" folder
   - `Ctrl+C` — copy to clipboard
   - `Ctrl+Z` — undo, `Esc` — cancel
+  - `Ctrl+A` — select the monitor under the cursor, `Ctrl+F` — select the whole desktop (all monitors)
+  - The toolbar always stays visible: below the selection, above it, beside it, or inside it when the selection fills the screen (you can also drag it by its handle)
 - Separate, configurable save folders for full-screen and region screenshots
+- Unique, server-friendly file names, the same for saving and copying: `ddMMyyyy-sss-HHmmss.png` for regions and `ddMMyyyy-sssf-HHmmss.png` for full screen (for example `29112026-sss-143005.png`). When you copy a region, the clipboard holds both the image and a file with that name, so pasting into a file manager or uploader keeps the name
 
 **App**
 - Toolbar: vertical strip, draggable, remembers its position, adjustable size, SVG icons
 - Left-click the tray icon to show / hide the toolbar
 - Rebindable hotkeys (click a field in Settings and press the new combination)
 - Start with Windows (optional)
+- **Launch as administrator** (optional): fixes screenshots in some fullscreen games; Windows asks for permission on every start, including autostart
 - English (default) and Russian interface
 - Settings are stored in `%AppData%\SSSPen\settings.json`
 
@@ -60,13 +64,17 @@ All of these can be changed in **Settings**.
 | Eraser (stays on until you switch tools) | `Ctrl+Alt+X` |
 | Undo / Clear all | `Ctrl+Alt+Z` / `Ctrl+Alt+C` |
 | Color 1 – 6 | `Ctrl+Alt+1` … `Ctrl+Alt+6` |
-| Full-screen screenshot | `Ctrl+Alt+Home` |
-| Region screenshot | `Ctrl+Home` |
+| Full-screen screenshot | `Ctrl+PrintScreen` |
+| Region screenshot | `PrintScreen` |
 | Open settings | `Ctrl+Alt+S` |
 
 Right mouse button while drawing also undoes the last stroke.
 
-If a hotkey is already taken by another program, SSS Pen tells you at startup which ones failed so you can change them.
+You can type the same combination into several fields while editing, but Settings will not let you save duplicates (they are highlighted in red). While Settings is open, all hotkeys are disabled and the toolbar is hidden, so pressing an existing combination just records it.
+
+On Windows 11 the `PrintScreen` key may be reserved for the Snipping Tool; if SSSPen reports it as taken, turn off *Settings → Accessibility → Keyboard → Use the Print screen button to open screen capture*, or pick another combination.
+
+If a hotkey is already taken by another program, SSSPen tells you at startup which ones failed so you can change them.
 
 ## Build from source
 
@@ -100,10 +108,10 @@ The result is in `bin/Release/net8.0-windows/win-x64/publish/SSSPen.exe` (needs 
 | `Program.cs`, `AppController.cs` | startup, tray, hotkey wiring, screenshot flow |
 | `OverlayWindow.cs` | the transparent drawing surface, tools, eraser |
 | `ToolbarWindow.cs` | the vertical toolbar |
-| `RegionCaptureWindow.cs` | Lightshot-style region selection and annotation |
+| `RegionCaptureWindow.cs` | Region selection and annotation |
 | `ShapeFactory.cs` | shape creation (shared by overlay and region editor) |
 | `SettingsWindow.cs`, `AppSettings.cs` | settings UI and JSON storage |
-| `HotkeyManager.cs`, `Native.cs`, `Autostart.cs`, `ScreenCapture.cs` | WinAPI helpers |
+| `HotkeyManager.cs`, `Native.cs`, `Autostart.cs`, `Elevation.cs`, `ScreenCapture.cs` | WinAPI helpers |
 | `Loc.cs` | English / Russian strings |
 
 ## Known limitations
@@ -111,7 +119,7 @@ The result is in `bin/Release/net8.0-windows/win-x64/publish/SSSPen.exe` (needs 
 - Windows only.
 - Multi-monitor setups with **different DPI scaling** per monitor can misalign the overlay and region selection.
 - The eraser removes whole strokes/shapes, not individual pixels, and erasing cannot be undone.
-- No cloud upload or "search similar images" like Lightshot has.
+- No cloud upload of screenshots.
 - Screenshots are saved as PNG.
 
 ## Contributing
@@ -126,11 +134,11 @@ Add a license of your choice (for example MIT) before publishing.
 
 ## По-русски
 
-**SSS Pen** — маленькая программа для Windows в трее, которая объединяет рисование поверх экрана (как Epic Pen) и скриншоты (как Lightshot).
+**SSSPen** — маленькая программа для Windows в трее, которая объединяет рисование поверх экрана (как Epic Pen) и скриншоты.
 
 - Рисование поверх любых окон: карандаш, линия, стрелка, прямоугольник, эллипс, ластик, 6 настраиваемых цветов, толщина, отмена.
 - Быстрые фигуры по хоткею: нажал, нарисовал одну, и программа сама вернулась на мышь. Инструменты на панели — постоянные.
-- Скриншот всего экрана (мгновенный, если панель скрыта) и скриншот области как в Lightshot: рамка с маркерами, размер в пикселях, рисование на выделении, `Ctrl+S` — сохранить, `Ctrl+C` — копировать.
+- Скриншот всего экрана (мгновенный, если панель скрыта) и скриншот области: рамка с маркерами, размер в пикселях, рисование на выделении, `Ctrl+S` — сохранить, `Ctrl+C` — копировать.
 - Панель-полоска как в Epic Pen: открывается и скрывается кликом по иконке в трее, размер настраивается.
 - Все бинды меняются в настройках, есть автозапуск с Windows и переключение языка (English по умолчанию, Русский).
 

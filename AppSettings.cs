@@ -21,6 +21,9 @@ public sealed class AppSettings
     // автозапуск вместе с Windows
     public bool RunAtStartup { get; set; } = false;
 
+    // запрашивать права администратора при запуске (нужно для некоторых полноэкранных игр)
+    public bool RunAsAdmin { get; set; } = false;
+
     // задержка скриншота (мс), только когда панель открыта (ей нужно время скрыться); при скрытой панели задержка = 0
     public int ScreenshotDelayMs { get; set; } = 150;
     public double? ToolbarLeft { get; set; }
@@ -58,8 +61,8 @@ public sealed class AppSettings
     {
         ["ToggleDraw"] = "Ctrl+Alt+E",
         ["ToggleToolbar"] = "Ctrl+Alt+Q",
-        ["ScreenshotFull"] = "Ctrl+Alt+Home",
-        ["ScreenshotRegion"] = "Ctrl+Home",
+        ["ScreenshotFull"] = "Ctrl+PrintScreen",
+        ["ScreenshotRegion"] = "PrintScreen",
         ["Line"] = "Ctrl+Alt+W",
         ["Rect"] = "Ctrl+Alt+R",
         ["Ellipse"] = "Ctrl+Alt+D",
@@ -67,12 +70,12 @@ public sealed class AppSettings
         ["Eraser"] = "Ctrl+Alt+X",
         ["Undo"] = "Ctrl+Alt+Z",
         ["Clear"] = "Ctrl+Alt+C",
-        ["Color1"] = "Ctrl+Alt+D1",
-        ["Color2"] = "Ctrl+Alt+D2",
-        ["Color3"] = "Ctrl+Alt+D3",
-        ["Color4"] = "Ctrl+Alt+D4",
-        ["Color5"] = "Ctrl+Alt+D5",
-        ["Color6"] = "Ctrl+Alt+D6",
+        ["Color1"] = "Ctrl+Alt+1",
+        ["Color2"] = "Ctrl+Alt+2",
+        ["Color3"] = "Ctrl+Alt+3",
+        ["Color4"] = "Ctrl+Alt+4",
+        ["Color5"] = "Ctrl+Alt+5",
+        ["Color6"] = "Ctrl+Alt+6",
         ["OpenSettings"] = "Ctrl+Alt+S",
     };
 
@@ -140,6 +143,10 @@ public sealed class AppSettings
                     foreach (var kv in DefaultHotkeys())
                         if (!s.Hotkeys.ContainsKey(kv.Key))
                             s.Hotkeys[kv.Key] = kv.Value;
+
+                    // старый вид "Ctrl+Alt+D1" -> "Ctrl+Alt+1"
+                    foreach (string k in new List<string>(s.Hotkeys.Keys))
+                        s.Hotkeys[k] = HotkeyFormat.Normalize(s.Hotkeys[k]);
 
                     MigrateOldPalette(s);
                     if (s.Language != "en" && s.Language != "ru") s.Language = "en";

@@ -58,7 +58,7 @@ public sealed class HotkeyManager : IDisposable
                 case "win": mods |= Native.MOD_WIN; break;
                 default:
                 {
-                    if (!Enum.TryParse<Key>(t, true, out var key))
+                    if (!HotkeyFormat.TryParseKey(t, out Key key))
                         return false;
                     int v = KeyInterop.VirtualKeyFromKey(key);
                     if (v == 0)
@@ -89,5 +89,66 @@ public sealed class HotkeyManager : IDisposable
     {
         UnregisterAll();
         _source.RemoveHook(WndProc);
+    }
+}
+
+/// <summary>Как клавиши выглядят в настройках: "1" вместо "D1", "PrintScreen" вместо "Snapshot".</summary>
+public static class HotkeyFormat
+{
+    public static string KeyName(Key key)
+    {
+        if (key == Key.Snapshot) return "PrintScreen";   // Snapshot и PrintScreen — одна и та же клавиша
+        if (key >= Key.D0 && key <= Key.D9) return ((int)key - (int)Key.D0).ToString();
+        if (key >= Key.NumPad0 && key <= Key.NumPad9) return "Num" + ((int)key - (int)Key.NumPad0);
+        return key.ToString();
+    }
+
+    public static bool TryParseKey(string text, out Key key)
+    {
+        string t = text.Trim();
+        if (t.Length == 1 && t[0] >= '0' && t[0] <= '9')
+        {
+            key = (Key)((int)Key.D0 + (t[0] - '0'));
+            return true;
+        }
+        if (t.Length == 4 && t.StartsWith("Num", StringComparison.OrdinalIgnoreCase) && t[3] >= '0' && t[3] <= '9')
+        {
+            key = (Key)((int)Key.NumPad0 + (t[3] - '0'));
+            return true;
+        }
+        return Enum.TryParse(t, true, out key);
+    }
+
+    /// <summary>Приводит строку к единому виду: Ctrl+Alt+Shift+Win+Клавиша ("Ctrl+Alt+D1" -> "Ctrl+Alt+1").</summary>
+    public static string Normalize(string? combo)
+    {
+        if (string.IsNullOrWhiteSpace(combo)) return "";
+
+        bool ctrl = false, alt = false, shift = false, win = false;
+        Key? main = null;
+        foreach (string raw in combo.Split('+'))
+        {
+            string t = raw.Trim();
+            switch (t.ToLowerInvariant())
+            {
+                case "ctrl": ctrl = true; break;
+                case "alt": alt = true; break;
+                case "shift": shift = true; break;
+                case "win": win = true; break;
+                default:
+                    if (!TryParseKey(t, out Key k)) return combo.Trim();
+                    main = k;
+                    break;
+            }
+        }
+        if (main == null) return combo.Trim();
+
+        var parts = new System.Collections.Generic.List<string>();
+        if (ctrl) parts.Add("Ctrl");
+        if (alt) parts.Add("Alt");
+        if (shift) parts.Add("Shift");
+        if (win) parts.Add("Win");
+        parts.Add(KeyName(main.Value));
+        return string.Join("+", parts);
     }
 }

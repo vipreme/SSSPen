@@ -26,6 +26,7 @@ public sealed class SettingsWindow : Window
     private readonly Slider _toolbarScale;
     private readonly Slider _delay;
     private readonly CheckBox _startup;
+    private readonly CheckBox _admin;
     private readonly ComboBox _lang;
     private readonly TextBox _fullFolder;
     private readonly TextBox _regionFolder;
@@ -65,6 +66,7 @@ public sealed class SettingsWindow : Window
             settings.Hotkeys.TryGetValue(key, out string? combo);
             var box = new TextBox { Text = combo ?? "", IsReadOnly = true, Margin = new Thickness(0, 2, 0, 2), Padding = new Thickness(4) };
             box.PreviewKeyDown += CaptureKey;
+            box.PreviewKeyUp += (sender, e) => { if (e.Key == Key.Snapshot) CaptureKey(sender, e); };   // PrintScreen часто приходит только как KeyUp
             _boxes[key] = box;
             Grid.SetRow(box, row);
             Grid.SetColumn(box, 1);
@@ -137,6 +139,22 @@ public sealed class SettingsWindow : Window
         };
         root.Children.Add(_startup);
 
+        // --- права администратора ---
+        _admin = new CheckBox
+        {
+            Content = Loc.T("s.admin"),
+            IsChecked = settings.RunAsAdmin,
+            Margin = new Thickness(0, 0, 0, 2),
+        };
+        root.Children.Add(_admin);
+        root.Children.Add(new TextBlock
+        {
+            Text = Loc.T("s.adminHint"),
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = Brushes.Gray,
+            Margin = new Thickness(20, 0, 0, 12),
+        });
+
         // --- язык ---
         root.Children.Add(Header(Loc.T("s.language")));
         _lang = new ComboBox { Margin = new Thickness(0, 6, 0, 14) };
@@ -150,6 +168,7 @@ public sealed class SettingsWindow : Window
         var save = new Button { Content = Loc.T("s.save"), Width = 100, Padding = new Thickness(6), Margin = new Thickness(0, 0, 8, 0), IsDefault = true };
         var cancel = new Button { Content = Loc.T("s.cancel"), Width = 100, Padding = new Thickness(6), IsCancel = true };
         save.Click += (_, _) => Save();
+        cancel.Click += (_, _) => Close();   // IsCancel закрывает окно только в ShowDialog, а у нас Show — закрываем вручную
         buttons.Children.Add(save);
         buttons.Children.Add(cancel);
         root.Children.Add(buttons);
@@ -189,6 +208,7 @@ public sealed class SettingsWindow : Window
         if (key == Key.Escape || key == Key.Delete || key == Key.Back)
         {
             tb.Text = "";
+            HighlightDuplicates();
             return;
         }
 
@@ -203,8 +223,9 @@ public sealed class SettingsWindow : Window
         if (mods.HasFlag(ModifierKeys.Alt)) parts.Add("Alt");
         if (mods.HasFlag(ModifierKeys.Shift)) parts.Add("Shift");
         if (mods.HasFlag(ModifierKeys.Windows)) parts.Add("Win");
-        parts.Add(key.ToString());
+        parts.Add(HotkeyFormat.KeyName(key));
         tb.Text = string.Join("+", parts);
+        HighlightDuplicates();
     }
 
     private void PaintButton(int idx)
@@ -238,10 +259,69 @@ public sealed class SettingsWindow : Window
         }
     }
 
+    // одинаковые сочетания вводить можно, но сохранить — нельзя
+    private Dictionary<string, List<string>> FindDuplicates()
+    {
+        var map = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var kv in _boxes)
+        {
+            string combo = HotkeyFormat.Normalize(kv.Value.Text.Trim());
+            if (combo.Length == 0) continue;
+            if (!map.TryGetValue(combo, out var list))
+                map[combo] = list = new List<string>();
+            list.Add(kv.Key);
+        }
+
+        var dups = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var kv in map)
+            if (kv.Value.Count > 1)
+                dups[kv.Key] = kv.Value;
+        return dups;
+    }
+
+    private void HighlightDuplicates()
+    {
+        var bad = new HashSet<string>();
+        foreach (var list in FindDuplicates().Values)
+            foreach (string k in list)
+                bad.Add(k);
+
+        foreach (var kv in _boxes)
+        {
+            if (bad.Contains(kv.Key))
+            {
+                kv.Value.BorderBrush = Brushes.Red;
+                kv.Value.BorderThickness = new Thickness(2);
+            }
+            else
+            {
+                kv.Value.ClearValue(Control.BorderBrushProperty);
+                kv.Value.ClearValue(Control.BorderThicknessProperty);
+            }
+        }
+    }
+
     private void Save()
     {
+        var dups = FindDuplicates();
+        if (dups.Count > 0)
+        {
+            HighlightDuplicates();
+            var lines = new List<string>();
+            foreach (var kv in dups)
+            {
+                var names = new List<string>();
+                foreach (string k in kv.Value) names.Add(Loc.T("hk." + k));
+                lines.Add(kv.Key + "  —  " + string.Join(", ", names));
+            }
+            MessageBox.Show(this,
+                Loc.T("s.dupHeader") + "\n\n" + string.Join("\n", lines) + "\n\n" + Loc.T("s.dupFooter"),
+                "SSSPen", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
         foreach (var kv in _boxes)
-            _settings.Hotkeys[kv.Key] = kv.Value.Text.Trim();
+            _settings.Hotkeys[kv.Key] = HotkeyFormat.Normalize(kv.Value.Text.Trim());
 
         _settings.FullFolder = string.IsNullOrWhiteSpace(_fullFolder.Text)
             ? AppSettings.DefaultFullFolder() : _fullFolder.Text.Trim();
@@ -253,6 +333,7 @@ public sealed class SettingsWindow : Window
         _settings.ToolbarScale = Math.Round(_toolbarScale.Value, 2);
         _settings.ScreenshotDelayMs = (int)Math.Round(_delay.Value);
         _settings.RunAtStartup = _startup.IsChecked == true;
+        _settings.RunAsAdmin = _admin.IsChecked == true;
         _settings.Language = _lang.SelectedIndex == 1 ? "ru" : "en";
         _settings.Save();
         _onSaved();

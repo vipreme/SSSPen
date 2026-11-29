@@ -14,11 +14,14 @@ public sealed class AppController
     private System.Windows.Forms.NotifyIcon _tray = null!;
     private SettingsWindow? _settingsWindow;
     private RegionCaptureWindow? _region;
+    private bool _toolbarWasVisible;
+    private bool _exiting;
 
     public void Start()
     {
         _settings = AppSettings.Load();
         Loc.Lang = _settings.Language;
+        ScreenCapture.CleanClipboardDir();   // старые временные файлы от копирования скриншотов
         if (_settings.RunAtStartup) Autostart.Apply(true);   // обновить путь к exe, если файл переместили
 
         _overlay = new OverlayWindow(_settings);
@@ -88,7 +91,7 @@ public sealed class AppController
                 Loc.T("hk.fail") + "\n\n" +
                 string.Join("\n", failed) +
                 "\n\n" + Loc.T("hk.failEnd"),
-                "SSS Pen", MessageBoxButton.OK, MessageBoxImage.Warning);
+                "SSSPen", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -106,6 +109,8 @@ public sealed class AppController
 
     private void ToggleToolbar()
     {
+        if (_settingsWindow != null) return;
+
         if (_toolbar.IsVisible)
         {
             _toolbar.Hide();
@@ -127,8 +132,24 @@ public sealed class AppController
             return;
         }
 
+        // пока открыты настройки программа «выключена»: бинды не работают, панель скрыта
+        _hotkeys.UnregisterAll();
+        _toolbarWasVisible = _toolbar.IsVisible;
+        if (_toolbarWasVisible) _toolbar.Hide();
+
         _settingsWindow = new SettingsWindow(_settings, OnSettingsSaved);
-        _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+        _settingsWindow.Closed += (_, _) =>
+        {
+            _settingsWindow = null;
+            if (_exiting) return;
+
+            RegisterHotkeys(showErrors: true);   // с новыми (или прежними) сочетаниями
+            if (_toolbarWasVisible)
+            {
+                _toolbar.Show();
+                _toolbar.Raise();
+            }
+        };
         _settingsWindow.Show();
         _settingsWindow.Activate();
     }
@@ -142,9 +163,16 @@ public sealed class AppController
         _tray.ContextMenuStrip = BuildTrayMenu();
         oldMenu?.Dispose();
 
-        RegisterHotkeys(showErrors: true);
         _toolbar.ApplyScale();
         _toolbar.Rebuild();
+
+        // включили "Launch as administrator", а сейчас запущены без прав — предлагаем перезапуск
+        if (_settings.RunAsAdmin && !Elevation.IsElevated())
+        {
+            var answer = MessageBox.Show(Loc.T("adm.restart"), "SSSPen", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (answer == MessageBoxResult.Yes && Elevation.RelaunchAsAdmin())
+                Exit();
+        }
     }
 
     // ---------- скриншоты ----------
@@ -154,7 +182,7 @@ public sealed class AppController
 
     private async Task CaptureFullAsync()
     {
-        if (_region != null) return;
+        if (_region != null || _settingsWindow != null) return;
 
         bool tb = _toolbar.IsVisible;   // menuOn
         if (tb)
@@ -170,12 +198,12 @@ public sealed class AppController
             using var bmp = ScreenCapture.CaptureCurrentScreen();
             string folder = string.IsNullOrWhiteSpace(_settings.FullFolder)
                 ? AppSettings.DefaultFullFolder() : _settings.FullFolder;
-            string path = ScreenCapture.SavePng(bmp, folder, "Screen");
+            string path = ScreenCapture.SavePng(bmp, folder, "sssf");
             Balloon(Loc.T("n.saved"), path);
         }
         catch (Exception ex)
         {
-            MessageBox.Show(Loc.T("err.shot") + " " + ex.Message, "SSS Pen");
+            MessageBox.Show(Loc.T("err.shot") + " " + ex.Message, "SSSPen");
         }
         finally
         {
@@ -189,7 +217,7 @@ public sealed class AppController
 
     private async Task CaptureRegionAsync()
     {
-        if (_region != null) return;
+        if (_region != null || _settingsWindow != null) return;
 
         bool tb = _toolbar.IsVisible;   // menuOn
         if (tb)
@@ -207,7 +235,7 @@ public sealed class AppController
         catch (Exception ex)
         {
             if (tb) { _toolbar.Show(); _toolbar.Raise(); }
-            MessageBox.Show(Loc.T("err.shot") + " " + ex.Message, "SSS Pen");
+            MessageBox.Show(Loc.T("err.shot") + " " + ex.Message, "SSSPen");
             return;
         }
 
@@ -243,7 +271,7 @@ public sealed class AppController
         _tray = new System.Windows.Forms.NotifyIcon
         {
             Icon = Icons.CreateTrayIcon(),
-            Text = "SSS Pen",
+            Text = "SSSPen",
             Visible = true,
             ContextMenuStrip = BuildTrayMenu(),
         };
@@ -258,6 +286,7 @@ public sealed class AppController
 
     private void Exit()
     {
+        _exiting = true;
         _settings.Save();
         _tray.Visible = false;
         _tray.Dispose();
