@@ -14,6 +14,7 @@
 
 - **Screen annotation** (like Epic Pen): draw lines, arrows, shapes and freehand strokes right over your apps, presentations and video calls, then switch back to your mouse and keep working.
 - **Screenshots**: grab the whole screen instantly, or select a region, annotate it, and save or copy it.
+- This forms the name of the application: **S**creen**S**creen**S**hots**Pen**
 
 Everything is driven by **global hotkeys** that you can rebind, plus a compact toolbar that you show or hide with one click on the tray icon.
 
