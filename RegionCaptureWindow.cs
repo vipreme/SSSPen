@@ -137,19 +137,54 @@ public sealed class RegionCaptureWindow : Window
 
     // ---------- панель инструментов редактора ----------
 
+    private bool _toolbarVertical;
+
     private void BuildToolbar()
     {
-        var panel = new StackPanel { Orientation = Orientation.Horizontal };
+        _toolbar = new Border
+        {
+            Background = new SolidColorBrush(Color.FromArgb(0xF2, 0x20, 0x21, 0x24)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(0x44, 0x46, 0x4B)),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(4),
+            Visibility = Visibility.Hidden,
+        };
+        SetToolbarOrientation(false);
+    }
+
+    /// <summary>Горизонтальная панель — снизу/сверху/внутри выделения, вертикальная — сбоку.</summary>
+    private void SetToolbarOrientation(bool vertical)
+    {
+        if (_toolbar.Child != null && _toolbarVertical == vertical) return;
+
+        _toolbarVertical = vertical;
+        _toolBtns.Clear();
+        _swatches.Clear();
+        _toolbar.Child = BuildPanel(vertical);
+        RefreshToolbar();
+    }
+
+    private Size MeasureToolbar()
+    {
+        _toolbar.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        return _toolbar.DesiredSize;
+    }
+
+    private StackPanel BuildPanel(bool vertical)
+    {
+        var panel = new StackPanel { Orientation = vertical ? Orientation.Vertical : Orientation.Horizontal };
 
         var grip = new Border
         {
-            Width = 12,
+            Width = vertical ? double.NaN : 12,
+            Height = vertical ? 12 : double.NaN,
             Background = Brushes.Transparent,
             Cursor = Cursors.SizeAll,
             ToolTip = Loc.T("tb.drag"),
             Child = new TextBlock
             {
-                Text = "\u22EE",
+                Text = vertical ? "\u22EF" : "\u22EE",
                 FontSize = 16,
                 Foreground = new SolidColorBrush(Color.FromRgb(0x80, 0x84, 0x8A)),
                 HorizontalAlignment = HorizontalAlignment.Center,
@@ -191,7 +226,12 @@ public sealed class RegionCaptureWindow : Window
         AddTool(Tool.Rect, Icons.Rect, false, Loc.T("tool.rect"));
         AddTool(Tool.Ellipse, Icons.Ellipse, false, Loc.T("tool.ellipse"));
         AddTool(Tool.Eraser, Icons.Eraser, false, Loc.T("tool.eraser"));
-        panel.Children.Add(VSep());
+        panel.Children.Add(Sep(vertical));
+
+        // цвета: в вертикальной панели — в два столбца, чтобы она была короче
+        Panel swatchHost = vertical
+            ? new System.Windows.Controls.Primitives.UniformGrid { Columns = 2, HorizontalAlignment = HorizontalAlignment.Center }
+            : panel;
 
         foreach (string hex in _s.Palette)
         {
@@ -203,7 +243,7 @@ public sealed class RegionCaptureWindow : Window
             {
                 Width = 18, Height = 18,
                 CornerRadius = new CornerRadius(9),
-                Margin = new Thickness(2, 0, 2, 0),
+                Margin = vertical ? new Thickness(2) : new Thickness(2, 0, 2, 0),
                 Background = new SolidColorBrush(c),
                 BorderThickness = new Thickness(2),
                 BorderBrush = Brushes.Transparent,
@@ -218,36 +258,34 @@ public sealed class RegionCaptureWindow : Window
                 RefreshToolbar();
             };
             _swatches.Add((sw, hex));
-            panel.Children.Add(sw);
+            swatchHost.Children.Add(sw);
         }
-        panel.Children.Add(VSep());
+        if (vertical) panel.Children.Add(swatchHost);
+        panel.Children.Add(Sep(vertical));
 
         panel.Children.Add(UiKit.Button(Icons.Undo, false, Loc.T("ed.undo"), Undo, 18, 30));
-        panel.Children.Add(VSep());
+        panel.Children.Add(Sep(vertical));
         panel.Children.Add(UiKit.Button(Icons.Save, false, Loc.T("ed.save"), SaveAndClose, 18, 30));
         panel.Children.Add(UiKit.Button(Icons.Copy, false, Loc.T("ed.copy"), CopyAndClose, 18, 30));
         panel.Children.Add(UiKit.Button(Icons.Close, false, Loc.T("ed.close"), Close, 18, 30));
 
-        _toolbar = new Border
-        {
-            Background = new SolidColorBrush(Color.FromArgb(0xF2, 0x20, 0x21, 0x24)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0x44, 0x46, 0x4B)),
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(4),
-            Child = panel,
-            Visibility = Visibility.Hidden,
-        };
-        RefreshToolbar();
+        return panel;
     }
 
-    private static Border VSep() => new()
-    {
-        Width = 1, Height = 20,
-        Margin = new Thickness(5, 0, 5, 0),
-        Background = new SolidColorBrush(Color.FromRgb(0x55, 0x58, 0x5E)),
-        VerticalAlignment = VerticalAlignment.Center,
-    };
+    private static Border Sep(bool vertical) => vertical
+        ? new Border
+        {
+            Height = 1,
+            Margin = new Thickness(4, 5, 4, 5),
+            Background = new SolidColorBrush(Color.FromRgb(0x55, 0x58, 0x5E)),
+        }
+        : new Border
+        {
+            Width = 1, Height = 20,
+            Margin = new Thickness(5, 0, 5, 0),
+            Background = new SolidColorBrush(Color.FromRgb(0x55, 0x58, 0x5E)),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
 
     private void ToggleTool(Tool t)
     {
@@ -298,9 +336,6 @@ public sealed class RegionCaptureWindow : Window
         if (!_hasSel) { _toolbar.Visibility = Visibility.Hidden; return; }
 
         _toolbar.Visibility = Visibility.Visible;
-        _toolbar.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        Size sz = _toolbar.DesiredSize;
-        double w = sz.Width, h = sz.Height;
         const double gap = 8;
 
         Rect area = AreaFor(_sel);
@@ -308,45 +343,70 @@ public sealed class RegionCaptureWindow : Window
         if (inner.IsEmpty) inner = _sel;
 
         double x, y;
+        Size sz;
+
         if (_toolbarMoved)
         {
+            // панель перетащили вручную — оставляем место и вид как есть
+            sz = MeasureToolbar();
             x = Canvas.GetLeft(_toolbar);
             y = Canvas.GetTop(_toolbar);
         }
-        else if (_sel.Bottom + gap >= area.Top && _sel.Bottom + gap + h <= area.Bottom)   // 1. снизу
+        else
         {
-            x = _sel.Right - w;
-            y = _sel.Bottom + gap;
-        }
-        else if (_sel.Top - gap - h >= area.Top && _sel.Top - gap <= area.Bottom)          // 2. сверху
-        {
-            x = _sel.Right - w;
-            y = _sel.Top - gap - h;
-        }
-        else if (_sel.Right + gap >= area.Left && _sel.Right + gap + w <= area.Right)      // 3. справа
-        {
-            x = _sel.Right + gap;
-            y = _sel.Bottom - h;
-        }
-        else if (_sel.Left - gap - w >= area.Left && _sel.Left - gap <= area.Right)        // 4. слева
-        {
-            x = _sel.Left - gap - w;
-            y = _sel.Bottom - h;
-        }
-        else                                                                               // 5. внутри, справа снизу
-        {
-            x = inner.Right - w - gap;
-            y = inner.Bottom - h - gap;
+            // 1-2. горизонтальная: снизу, иначе сверху
+            SetToolbarOrientation(false);
+            sz = MeasureToolbar();
+            double w = sz.Width, h = sz.Height;
+
+            if (_sel.Bottom + gap >= area.Top && _sel.Bottom + gap + h <= area.Bottom)
+            {
+                x = _sel.Right - w;
+                y = _sel.Bottom + gap;
+            }
+            else if (_sel.Top - gap - h >= area.Top && _sel.Top - gap <= area.Bottom)
+            {
+                x = _sel.Right - w;
+                y = _sel.Top - gap - h;
+            }
+            else
+            {
+                // 3-4. сбоку — вертикальная (она узкая и помещается между выделением и краем монитора)
+                SetToolbarOrientation(true);
+                Size vs = MeasureToolbar();
+                bool tallEnough = vs.Height <= area.Height;
+
+                if (tallEnough && _sel.Right + gap >= area.Left && _sel.Right + gap + vs.Width <= area.Right)
+                {
+                    sz = vs;
+                    x = _sel.Right + gap;
+                    y = _sel.Bottom - vs.Height;
+                }
+                else if (tallEnough && _sel.Left - gap - vs.Width >= area.Left && _sel.Left - gap <= area.Right)
+                {
+                    sz = vs;
+                    x = _sel.Left - gap - vs.Width;
+                    y = _sel.Bottom - vs.Height;
+                }
+                else
+                {
+                    // 5. нигде нет места — горизонтальная внутри выделения, справа снизу
+                    SetToolbarOrientation(false);
+                    sz = MeasureToolbar();
+                    x = inner.Right - sz.Width - gap;
+                    y = inner.Bottom - sz.Height - gap;
+                }
+            }
         }
 
         if (double.IsNaN(x)) x = 0;
         if (double.IsNaN(y)) y = 0;
 
         // не выходим за пределы своего монитора и окна
-        x = Clamp(x, area.Left, area.Right - w);
-        y = Clamp(y, area.Top, area.Bottom - h);
-        Canvas.SetLeft(_toolbar, Clamp(x, 0, Math.Max(0, _w - w)));
-        Canvas.SetTop(_toolbar, Clamp(y, 0, Math.Max(0, _h - h)));
+        x = Clamp(x, area.Left, area.Right - sz.Width);
+        y = Clamp(y, area.Top, area.Bottom - sz.Height);
+        Canvas.SetLeft(_toolbar, Clamp(x, 0, Math.Max(0, _w - sz.Width)));
+        Canvas.SetTop(_toolbar, Clamp(y, 0, Math.Max(0, _h - sz.Height)));
     }
 
     // Ctrl+A — выделить монитор под курсором, Ctrl+F — всё рабочее пространство (все мониторы)
