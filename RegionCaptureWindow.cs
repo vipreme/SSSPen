@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using WPath = System.Windows.Shapes.Path;
@@ -65,6 +66,11 @@ public sealed class RegionCaptureWindow : Window
     private bool _tbDragging;
     private Vector _tbGrab;
     private Shape? _cur;
+    private double _curThickness;
+    private ImageBrush? _blurBrush;
+    private ImageBrush? _pixelBrush;
+    private const double PixelBlock = 10;   // размер «пикселя» при пикселизации (DIP)
+    private const double BlurRadius = 14;   // сила размытия (DIP)
     private readonly List<Shape> _history = new();
 
     public RegionCaptureWindow(System.Drawing.Bitmap bmp, AppSettings s, Action<string, string> notify)
@@ -237,6 +243,8 @@ public sealed class RegionCaptureWindow : Window
         AddTool(Tool.Rect, Icons.Rect, false, Loc.T("tool.rect"));
         AddTool(Tool.Ellipse, Icons.Ellipse, false, Loc.T("tool.ellipse"));
         AddTool(Tool.Eraser, Icons.Eraser, false, Loc.T("tool.eraser"));
+        AddTool(Tool.Blur, Icons.Blur, false, Loc.T("tool.blur"));
+        AddTool(Tool.Pixelate, Icons.Pixelate, false, Loc.T("tool.pixelate"));
         panel.Children.Add(Sep(vertical));
 
         // цвета: в вертикальной панели — в два столбца, чтобы она была короче
@@ -534,12 +542,96 @@ public sealed class RegionCaptureWindow : Window
 
     private void BeginDraw(Point p)
     {
-        var brush = new SolidColorBrush(CurrentColor());
-        brush.Freeze();
-        _cur = ShapeFactory.Create(_tool!.Value, p, brush, _s.Thickness);
+        Brush brush;
+        if (_tool == Tool.Blur || _tool == Tool.Pixelate)
+        {
+            // кисть, «закрашивающая» размытой / пикселизованной копией скриншота
+            brush = _tool == Tool.Blur ? GetBlurBrush() : GetPixelBrush();
+            _curThickness = _s.BlurBrushSize;
+        }
+        else
+        {
+            var solid = new SolidColorBrush(CurrentColor());
+            solid.Freeze();
+            brush = solid;
+            _curThickness = _s.DrawThickness;
+        }
+
+        _cur = ShapeFactory.Create(_tool!.Value, p, brush, _curThickness);
         _annot.Children.Add(_cur);
-        ShapeFactory.Update(_cur, _tool.Value, p, p, _s.Thickness);
+        ShapeFactory.Update(_cur, _tool.Value, p, p, _curThickness);
         _drag = Drag.Draw;
+    }
+
+    // пикселизованная копия всего скриншота: уменьшаем в PixelBlock раз и растягиваем обратно без сглаживания
+    private ImageBrush GetPixelBrush()
+    {
+        if (_pixelBrush != null) return _pixelBrush;
+
+        int pxW = _bg.PixelWidth, pxH = _bg.PixelHeight;
+        double dpiX = 96.0 * pxW / _w, dpiY = 96.0 * pxH / _h;
+        int block = Math.Max(2, (int)Math.Round(PixelBlock * _scaleX));
+
+        var small = new TransformedBitmap(_bg, new ScaleTransform(1.0 / block, 1.0 / block));
+        var img = new Image { Source = small, Width = _w, Height = _h, Stretch = Stretch.Fill };
+        RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.NearestNeighbor);
+        img.Measure(new Size(_w, _h));
+        img.Arrange(new Rect(0, 0, _w, _h));
+
+        var rtb = new RenderTargetBitmap(pxW, pxH, dpiX, dpiY, PixelFormats.Pbgra32);
+        rtb.Render(img);
+        rtb.Freeze();
+
+        _pixelBrush = new ImageBrush(rtb)
+        {
+            ViewportUnits = BrushMappingMode.Absolute,
+            Viewport = new Rect(0, 0, _w, _h),
+            Stretch = Stretch.Fill,
+            TileMode = TileMode.None,
+        };
+        _pixelBrush.Freeze();
+        return _pixelBrush;
+    }
+
+    // размытая копия всего скриншота; штрих блюра рисует её кусок в тех же координатах
+    private ImageBrush GetBlurBrush()
+    {
+        if (_blurBrush != null) return _blurBrush;
+
+        int pxW = _bg.PixelWidth, pxH = _bg.PixelHeight;
+        double dpiX = 96.0 * pxW / _w, dpiY = 96.0 * pxH / _h;
+
+        var img = new Image
+        {
+            Source = _bg, Width = _w, Height = _h, Stretch = Stretch.Fill,
+            Effect = new BlurEffect { Radius = BlurRadius, KernelType = KernelType.Gaussian },
+        };
+        img.Measure(new Size(_w, _h));
+        img.Arrange(new Rect(0, 0, _w, _h));
+
+        var blurred = new RenderTargetBitmap(pxW, pxH, dpiX, dpiY, PixelFormats.Pbgra32);
+        blurred.Render(img);
+
+        // поверх оригинала: у краёв размытие полупрозрачное, и без подложки там просвечивала бы пустота
+        var dv = new DrawingVisual();
+        using (DrawingContext dc = dv.RenderOpen())
+        {
+            dc.DrawImage(_bg, new Rect(0, 0, _w, _h));
+            dc.DrawImage(blurred, new Rect(0, 0, _w, _h));
+        }
+        var composed = new RenderTargetBitmap(pxW, pxH, dpiX, dpiY, PixelFormats.Pbgra32);
+        composed.Render(dv);
+        composed.Freeze();
+
+        _blurBrush = new ImageBrush(composed)
+        {
+            ViewportUnits = BrushMappingMode.Absolute,
+            Viewport = new Rect(0, 0, _w, _h),
+            Stretch = Stretch.Fill,
+            TileMode = TileMode.None,
+        };
+        _blurBrush.Freeze();
+        return _blurBrush;
     }
 
     private void OnMove(object sender, MouseEventArgs e)
@@ -594,7 +686,7 @@ public sealed class RegionCaptureWindow : Window
             {
                 if (_cur == null) break;
                 var q = new Point(Clamp(p.X, _sel.Left, _sel.Right), Clamp(p.Y, _sel.Top, _sel.Bottom));
-                ShapeFactory.Update(_cur, _tool!.Value, ClampToSel(_dragStart), q, _s.Thickness);
+                ShapeFactory.Update(_cur, _tool!.Value, ClampToSel(_dragStart), q, _curThickness);
                 break;
             }
         }

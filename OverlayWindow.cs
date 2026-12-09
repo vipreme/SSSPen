@@ -152,10 +152,10 @@ public sealed class OverlayWindow : Window
         var brush = new SolidColorBrush(CurrentColor());
         brush.Freeze();
 
-        _current = ShapeFactory.Create(_tool, _start, brush, _settings.Thickness);
+        _current = ShapeFactory.Create(_tool, _start, brush, _settings.DrawThickness);
         _surface.Children.Add(_current);
         _surface.CaptureMouse();
-        ShapeFactory.Update(_current, _tool, _start, _start, _settings.Thickness);
+        ShapeFactory.Update(_current, _tool, _start, _start, _settings.DrawThickness);
     }
 
     private void OnMove(object sender, MouseEventArgs e)
@@ -168,7 +168,7 @@ public sealed class OverlayWindow : Window
         }
 
         if (_current == null || e.LeftButton != MouseButtonState.Pressed) return;
-        ShapeFactory.Update(_current, _tool, _start, e.GetPosition(_surface), _settings.Thickness);
+        ShapeFactory.Update(_current, _tool, _start, e.GetPosition(_surface), _settings.DrawThickness);
     }
 
     private void EraseAt(Point p)
@@ -194,7 +194,7 @@ public sealed class OverlayWindow : Window
 
         if (_current == null) return;
 
-        ShapeFactory.Update(_current, _tool, _start, e.GetPosition(_surface), _settings.Thickness);
+        ShapeFactory.Update(_current, _tool, _start, e.GetPosition(_surface), _settings.DrawThickness);
         _history.Add(_current);
         _current = null;
         _surface.ReleaseMouseCapture();

@@ -21,6 +21,8 @@ public static class Icons
     public const string Ellipse = "M3 12 A9 6 0 1 0 21 12 A9 6 0 1 0 3 12 Z";
     public const string Arrow = "M5 19 L19 5 M10 5 H19 V14";
     public const string Eraser = "M4.5 14.5 L13 6 L19 12 L11 20 H8 L4.5 16.5 Z M8 11 L14 17 M12 20 H21";
+    public const string Blur = "M12 3 C12 3 5 11 5 15 A7 7 0 0 0 19 15 C19 11 12 3 12 3 Z";
+    public const string Pixelate = "M4 4 H10 V10 H4 Z M14 4 H20 V10 H14 Z M4 14 H10 V20 H4 Z M14 14 H20 V20 H14 Z";
     public const string Undo = "M9 5 L4 10 L9 15 M4 10 H14 A6 6 0 0 1 14 22 H10";
     public const string Trash = "M5 7 H19 M10 7 V4 H14 V7 M7 7 L8 21 H16 L17 7";
     public const string ScreenFull = "M3 4 H21 V16 H3 Z M8 20 H16 M12 16 V20";

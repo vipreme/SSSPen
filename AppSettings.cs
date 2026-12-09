@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace SSSPen;
 
@@ -10,7 +11,13 @@ public sealed class AppSettings
     public Dictionary<string, string> Hotkeys { get; set; } = DefaultHotkeys();
     public List<string> Palette { get; set; } = DefaultPalette();
     public string CurrentColor { get; set; } = "#FF0000";
+    // Thickness — базовая толщина из настроек; ползунок на панели двигается только вокруг неё (±50%)
     public double Thickness { get; set; } = 4;
+    public double? CurrentThickness { get; set; }          // что выбрано на панели; null — равно базовой
+    [JsonIgnore] public double DrawThickness => CurrentThickness ?? Thickness;
+
+    // размер кисти блюра (в разы больше обычной), меняется только в настройках
+    public double BlurBrushSize { get; set; } = 32;
 
     // панель
     public double ToolbarScale { get; set; } = 1.0;
@@ -157,6 +164,7 @@ public sealed class AppSettings
                     MigrateOldPalette(s);
                     if (s.Language != "en" && s.Language != "ru") s.Language = "en";
                     if (s.CursorStyle < 0 || s.CursorStyle > 2) s.CursorStyle = 0;
+                    if (s.BlurBrushSize < 5 || s.BlurBrushSize > 300) s.BlurBrushSize = 32;
                     if (s.CursorOutlineWidth < 0 || s.CursorOutlineWidth > 6) s.CursorOutlineWidth = 1.5;
 
                     var def = DefaultPalette();

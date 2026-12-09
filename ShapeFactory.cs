@@ -5,7 +5,7 @@ using System.Windows.Shapes;
 
 namespace SSSPen;
 
-public enum Tool { Pen, Line, Rect, Ellipse, Arrow, Eraser }
+public enum Tool { Pen, Line, Rect, Ellipse, Arrow, Eraser, Blur, Pixelate }
 
 /// <summary>Создание и обновление фигур — общее для оверлея и редактора скриншота.</summary>
 public static class ShapeFactory
@@ -43,6 +43,8 @@ public static class ShapeFactory
         switch (tool)
         {
             case Tool.Pen:
+            case Tool.Blur:
+            case Tool.Pixelate:
                 ((Polyline)shape).Points.Add(p);
                 break;
 

@@ -22,6 +22,8 @@ public static class Loc
         ["tool.arrow"] = ("Arrow", "Стрелка"),
         ["tool.rect"] = ("Rectangle", "Прямоугольник"),
         ["tool.ellipse"] = ("Ellipse", "Эллипс"),
+        ["tool.pixelate"] = ("Pixelate brush", "Кисть пикселизации"),
+        ["tool.blur"] = ("Blur brush", "Кисть блюра"),
         ["tool.eraser"] = ("Eraser", "Ластик"),
 
         // панель
@@ -69,6 +71,7 @@ public static class Loc
         ["s.browse"] = ("Browse…", "Обзор…"),
         ["s.colors"] = ("Colors (click a color to change it)", "Цвета (клик по цвету — изменить)"),
         ["s.thickness"] = ("Line thickness", "Толщина линии"),
+        ["s.blur"] = ("Blur / pixelate brush size, px (screenshot editor)", "Размер кисти блюра и пикселизации, px (редактор скриншота)"),
         ["s.scale"] = ("Toolbar size (0.6 – 2.0)", "Размер панели (0.6 – 2.0)"),
         ["s.delay"] = ("Screenshot delay, ms (only while the toolbar is open; with the toolbar hidden screenshots are instant)",
                        "Задержка скриншота, мс (только при открытой панели; со скрытой панелью скриншот мгновенный)"),

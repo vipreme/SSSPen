@@ -191,14 +191,19 @@ public sealed class ToolbarWindow : Window
         stack.Children.Add(grid);
 
         // толщина
+        // диапазон вокруг базовой толщины из настроек: ±50% (например, 4 -> 2…6), а не 1…30 на крошечном отрезке
+        double baseT = Math.Max(1, _s.Thickness);
+        double tMin = Math.Max(1, baseT * 0.5);
+        double tMax = Math.Max(tMin + 2, baseT * 1.5);
         var slider = new Slider
         {
-            Minimum = 1, Maximum = 30, Value = _s.Thickness,
+            Minimum = tMin, Maximum = tMax,
+            Value = Math.Max(tMin, Math.Min(tMax, _s.DrawThickness)),
             Width = 32, Margin = new Thickness(0, 6, 0, 4),
             HorizontalAlignment = HorizontalAlignment.Center,
             ToolTip = Loc.T("tb.thickness"),
         };
-        slider.ValueChanged += (_, e) => _s.Thickness = Math.Round(e.NewValue);
+        slider.ValueChanged += (_, e) => _s.CurrentThickness = Math.Round(e.NewValue, 1);
         slider.PreviewMouseLeftButtonUp += (_, _) => _s.Save();
         stack.Children.Add(slider);
         stack.Children.Add(Separator());

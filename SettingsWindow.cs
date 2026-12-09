@@ -23,6 +23,7 @@ public sealed class SettingsWindow : Window
     private readonly List<string> _palette;
     private readonly List<Button> _paletteButtons = new();
     private readonly Slider _thickness;
+    private readonly Slider _blur;
     private readonly Slider _toolbarScale;
     private readonly Slider _delay;
     private readonly CheckBox _startup;
@@ -155,6 +156,18 @@ public sealed class SettingsWindow : Window
             Margin = new Thickness(0, 6, 0, 12),
         };
         root.Children.Add(_thickness);
+
+        // --- размер кисти блюра ---
+        root.Children.Add(Header(Loc.T("s.blur")));
+        _blur = new Slider
+        {
+            Minimum = 10, Maximum = 150, Value = settings.BlurBrushSize,
+            TickFrequency = 2, IsSnapToTickEnabled = true,
+            AutoToolTipPlacement = System.Windows.Controls.Primitives.AutoToolTipPlacement.TopLeft,
+            AutoToolTipPrecision = 0,
+            Margin = new Thickness(0, 6, 0, 12),
+        };
+        root.Children.Add(_blur);
 
         // --- размер панели ---
         root.Children.Add(Header(Loc.T("s.scale")));
@@ -459,7 +472,10 @@ public sealed class SettingsWindow : Window
             ? AppSettings.DefaultRegionFolder() : _regionFolder.Text.Trim();
 
         _settings.Palette = new List<string>(_palette);
+        if (Math.Abs(_settings.Thickness - _thickness.Value) > 0.001)
+            _settings.CurrentThickness = null;   // базовая толщина изменилась — ползунок на панели снова вокруг неё
         _settings.Thickness = _thickness.Value;
+        _settings.BlurBrushSize = _blur.Value;
         _settings.ToolbarScale = Math.Round(_toolbarScale.Value, 2);
         _settings.ScreenshotDelayMs = (int)Math.Round(_delay.Value);
         _settings.RunAtStartup = _startup.IsChecked == true;
